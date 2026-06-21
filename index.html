@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>מערכת בדיקות בטיחות – מתקני משחק</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<style>
+:root{
+  --coral:#FF5A4D;--coral-dark:#E0463A;--teal:#0E8F8F;--teal-dark:#0A6E6E;
+  --ink:#1B2430;--muted:#6B7785;--line:#E3E8EE;--bg:#F4F6F9;--card:#FFFFFF;
+  --pass:#1F9D55;--fail:#D64545;--warn:#E8A93A;
+  --shadow:0 2px 10px rgba(27,36,48,.06);--radius:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{font-family:'Assistant','Heebo',system-ui,sans-serif;background:var(--bg);color:var(--ink);
+  font-size:16px;line-height:1.5;padding-bottom:96px;}
+h1,h2,h3{font-family:'Heebo',sans-serif;margin:0;}
+button{font-family:inherit;cursor:pointer;}
+input,select,textarea{font-family:inherit;font-size:16px;}
+
+.topbar{position:sticky;top:0;z-index:40;background:var(--card);border-bottom:1px solid var(--line);
+  padding:12px 16px;display:flex;align-items:center;gap:10px;padding-top:max(12px,env(safe-area-inset-top));}
+.brand-dot{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--coral),var(--teal));flex:0 0 auto;}
+.topbar h1{font-size:17px;font-weight:800;}
+.topbar small{color:var(--muted);font-weight:600;font-size:12px;display:block;}
+
+.stepper{display:flex;gap:6px;padding:10px 16px 4px;background:var(--card);
+  border-bottom:1px solid var(--line);position:sticky;top:58px;z-index:39;}
+.stepper .seg{flex:1;height:5px;border-radius:99px;background:var(--line);}
+.stepper .seg.done{background:var(--teal);}
+.stepper .seg.active{background:var(--coral);}
+.steplabel{padding:8px 16px 0;color:var(--muted);font-weight:700;font-size:13px;background:var(--card);}
+
+.wrap{max-width:560px;margin:0 auto;padding:16px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:16px;margin-bottom:14px;}
+.label{font-weight:700;font-size:14px;margin-bottom:6px;display:block;}
+.field{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;margin-bottom:12px;outline:none;}
+.field:focus{border-color:var(--teal);}
+textarea.field{min-height:72px;resize:vertical;}
+
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);}
+.kv:last-child{border-bottom:none;}
+.kv .k{color:var(--muted);font-weight:600;}
+.kv .v{font-weight:700;text-align:left;}
+
+.rows{display:flex;flex-direction:column;gap:8px;}
+.row{display:flex;align-items:center;gap:12px;padding:14px;border:1.5px solid var(--line);
+  border-radius:12px;background:#fff;transition:.12s;}
+.row.sel{border-color:var(--teal);background:#F0FAFA;}
+.row.fault{border-color:var(--fail);background:#FFF3F2;}
+.row.removed{opacity:.55;border-style:dashed;}
+.row .tick{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;}
+.row.sel .tick{background:var(--teal);border-color:var(--teal);}
+.row.fault .tick{background:var(--fail);border-color:var(--fail);}
+.row .name{font-weight:700;flex:1;}
+.row .meta{font-size:12px;color:var(--muted);font-weight:600;}
+
+.badge{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;}
+.badge.low{background:#FFF6E5;color:#9A6A12;}
+.badge.med{background:#FDECEC;color:#B5482F;}
+.badge.high{background:#FBE3E3;color:#A41E1E;}
+.badge.gray{background:#EEF1F4;color:#6B7785;}
+
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  padding:15px;border:none;border-radius:14px;font-weight:800;font-size:16px;}
+.btn.primary{background:var(--coral);color:#fff;}
+.btn.primary:active{background:var(--coral-dark);}
+.btn.teal{background:var(--teal);color:#fff;}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);}
+.btn.sm{width:auto;padding:9px 13px;font-size:14px;border-radius:11px;}
+.btn:disabled{opacity:.45;}
+
+.btnbar{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);
+  padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));z-index:50;}
+.btnbar .inner{max-width:560px;margin:0 auto;display:flex;gap:10px;}
+.btnbar .btn{flex:1;}
+
+.hint{font-size:13px;color:var(--muted);margin:2px 0 12px;}
+.notice{font-size:13px;font-weight:700;color:#9A6A12;background:#FFF6E5;border:1px solid #F2DFB0;
+  border-radius:11px;padding:9px 12px;margin-bottom:10px;}
+.search{position:relative;margin-bottom:12px;}
+.search input{padding-inline-start:42px;}
+.search .ic{position:absolute;inset-inline-start:13px;top:50%;transform:translateY(-50%);color:var(--muted);}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#EEF6F6;color:var(--teal-dark);
+  font-weight:700;font-size:13px;padding:6px 11px;border-radius:99px;margin:0 0 6px 6px;}
+
+/* checklist accordion */
+.cl{border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;}
+.cl.fault{border-color:var(--fail);}
+.cl.pass{border-color:var(--teal);}
+.cl-head{display:flex;align-items:center;gap:12px;padding:13px 14px;}
+.cl-head .tick{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;}
+.cl.pass .tick{background:var(--teal);border-color:var(--teal);}
+.cl.fault .tick{background:var(--fail);border-color:var(--fail);}
+.cl-head .name{flex:1;font-weight:600;font-size:15px;}
+.cl-head .chev{color:var(--muted);font-weight:800;transition:.15s;}
+.cl.open .chev{transform:rotate(180deg);}
+.cl-body{padding:0 14px 14px;display:none;}
+.cl.open .cl-body{display:block;}
+.statusrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;}
+.sbtn{padding:11px;border-radius:11px;border:2px solid var(--line);background:#fff;font-weight:800;font-size:14px;}
+.sbtn.passon{border-color:var(--pass);background:#EAF7EF;color:var(--pass);}
+.sbtn.failon{border-color:var(--fail);background:#FCEDED;color:var(--fail);}
+
+/* photos */
+.ph-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.ph-item{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;}
+.ph-item img{width:100%;height:120px;object-fit:cover;display:block;}
+.ph-item .cap{width:100%;border:none;border-top:1px solid var(--line);padding:8px;font-size:13px;outline:none;}
+.ph-item .rm{position:absolute;}
+.ph-wrap{position:relative;}
+.ph-del{position:absolute;top:6px;inset-inline-start:6px;background:rgba(214,69,69,.92);color:#fff;
+  border:none;border-radius:8px;width:28px;height:28px;font-weight:800;font-size:16px;}
+.gps-box{background:#F0FAFA;border:1px solid #BFE6E6;border-radius:12px;padding:12px;font-weight:700;color:var(--teal-dark);}
+
+/* PDF report template — אפשרות 2: מודרני ונקי */
+#report{position:fixed;left:-9999px;top:0;width:794px;background:#fff;color:#13202b;
+  font-family:'Assistant','Heebo',sans-serif;direction:rtl;}
+#report .pad{padding:48px;}
+#report .rhead{display:flex;align-items:center;gap:16px;border-bottom:3px solid var(--coral);padding-bottom:18px;}
+#report .logo{width:62px;height:62px;border-radius:12px;border:1.5px dashed #c9d2db;display:flex;align-items:center;
+  justify-content:center;color:#9aa6b2;font-size:11px;text-align:center;flex:0 0 auto;background:#fafbfc;}
+#report h1{font-size:24px;color:#13202b;}
+#report .sub{color:#5b6772;font-weight:700;margin-top:4px;font-size:13px;}
+#report .std{margin-top:5px;font-size:12px;color:#0E8F8F;font-weight:800;letter-spacing:.3px;}
+#report .repno{margin-top:5px;font-size:12px;color:#5b6772;font-weight:700;}
+#report .sec-t{font-size:15px;font-weight:800;color:#0A6E6E;margin:26px 0 10px;border-inline-start:4px solid #0E8F8F;padding-inline-start:10px;}
+
+/* right-aligned label:value detail rows (replaces the old two-column .det table) */
+#report .fields{margin-top:2px;}
+#report .frow{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #EEF1F4;font-size:13.5px;}
+#report .frow:last-child{border-bottom:none;}
+#report .flabel{color:#8a96a2;font-weight:700;min-width:92px;}
+#report .fval{font-weight:700;color:#13202b;}
+
+/* equipment: vertical numbered list */
+#report .seclist{display:flex;flex-direction:column;}
+#report .srow{display:flex;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px solid #EEF1F4;font-size:14px;}
+#report .srow:last-child{border-bottom:none;}
+#report .srow b{color:#0E8F8F;font-weight:800;min-width:24px;}
+#report .srow .nm{flex:1;font-weight:700;}
+#report .srow .cat{color:#8a96a2;font-weight:600;font-size:12px;}
+
+/* standard checklist: ✓ / ✕ per item */
+#report .cklist{display:flex;flex-direction:column;}
+#report .ckrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #EEF1F4;font-size:13.5px;}
+#report .ckicon{width:19px;height:19px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:11px;color:#fff;flex:0 0 auto;}
+#report .ckrow.ok .ckicon{background:#1F9D55;}
+#report .ckrow.bad .ckicon{background:#D64545;}
+#report .ckrow.neutral .ckicon{background:#C7CDD3;}
+#report .ckrow.bad .cktext{color:#B5482F;font-weight:800;}
+#report .ckdetail{font-size:12px;color:#8a3a2f;background:#FCEDED;border-radius:8px;padding:7px 10px;margin:0 0 6px 29px;}
+
+#report table{width:100%;border-collapse:collapse;font-size:14px;}
+#report td,#report th{border:none;border-bottom:1px solid #EEF1F4;padding:9px 6px;text-align:right;vertical-align:top;}
+#report th{background:transparent;font-weight:800;color:#5b6772;font-size:12px;border-bottom:2px solid #13202b;}
+#report .stamp{margin:26px 0;padding:18px;border-radius:14px;text-align:center;font-size:22px;font-weight:800;border:3px solid;}
+#report .stamp.pass{color:#1F7A45;border-color:#1F9D55;background:#EAF7EF;}
+#report .stamp.fail{color:#B22222;border-color:#D64545;background:#FCEDED;}
+#report .rphotos{display:flex;flex-wrap:wrap;gap:14px;}
+#report .rphotos .p{width:330px;border:1px solid #dbe2ea;border-radius:10px;overflow:hidden;}
+#report .rphotos img{width:100%;height:230px;object-fit:cover;display:block;}
+#report .rphotos .c{padding:7px 9px;font-size:12px;color:#445;font-weight:700;}
+#report .sign{margin-top:40px;display:flex;justify-content:space-between;gap:30px;}
+#report .sigbox{flex:1;}
+#report .sigline{border-top:2px solid #13202b;margin-top:46px;padding-top:6px;font-weight:700;}
+#report .foot{margin-top:30px;border-top:1px solid #dbe2ea;padding-top:12px;font-size:11px;color:#8a96a2;text-align:center;}
+.sev-tag{font-weight:800;}.sev-low{color:#9A6A12;}.sev-med{color:#B5482F;}.sev-high{color:#A41E1E;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand-dot"></div>
+  <div><h1>בדיקות בטיחות מתקני משחק</h1><small id="topUser">לא מחובר</small></div>
+</div>
+
+<div class="stepper" id="stepper"></div>
+<div class="steplabel" id="stepLabel"></div>
+<div class="wrap" id="screen"></div>
+<div class="btnbar" id="btnbar"></div>
+<div id="report"></div>
+
+<script>
+/* =====================================================================
+   מערכת בדיקות בטיחות – שלד עבודה. נתוני דמה. נקודות חיבור: // DB:
+   ===================================================================== */
+
+/* ---------- שכבת נתונים (Supabase יחליף את הפונקציות האלה) ---------- */
+const CATALOG=[
+  {id:'e1',name:'מתקן רב-תכליתי',cat:'חוץ'},{id:'e2',name:'מגלשה',cat:'חוץ'},
+  {id:'e3',name:'נדנדה',cat:'חוץ'},{id:'e4',name:'קרוסלה',cat:'חוץ'},
+  {id:'e5',name:'מתקן קפיצי (קפיץ)',cat:'חוץ'},{id:'e6',name:'מתקן טיפוס / מתח',cat:'חוץ'},
+  {id:'e7',name:'ארגז חול',cat:'חוץ'},{id:'e8',name:'משטח בלימה (נפילה)',cat:'תשתית'},
+  {id:'e9',name:'גדר ושער בטיחות',cat:'תשתית'},{id:'e10',name:'ספסלים וריהוט גן',cat:'תשתית'},
+  {id:'e11',name:'קיר טיפוס',cat:'מקורה'},{id:'e12',name:'ג׳ימבורי / סופט-פליי',cat:'מקורה'},
+  {id:'e13',name:'בריכת כדורים',cat:'מקורה'},{id:'e14',name:'חדר אינטראקטיבי',cat:'מקורה'},
+  {id:'e15',name:'טרמפולינה',cat:'מקורה'},
+];
+// DB: this map → site_equipment table (active baseline per site)
+const SITE_INV={
+  s1:['e1','e2','e3','e8','e9','e10'], s2:['e2','e5','e7','e8'],
+  s3:['e12','e13','e14'], s4:['e11','e12','e13','e15'], s5:['e1','e2','e3','e4','e6','e8','e9'],
+};
+const DB={
+  async getWorkers(){return [
+    {id:'w1',name:'ניר אורי',role:'טכנאי בדיקות מוסמך',license:'בודק 1498'},
+    {id:'w2',name:'דנה כהן',role:'מנהלת בקרת איכות',license:'ISO 9001'},
+  ];},
+  async searchSites(q){
+    const all=[
+      {id:'s1',name:'גן עירוני "הדקל"',type:'גן ציבורי',city:'חיפה',address:'רח׳ הדקל 14',contact:'אגף שפ״ע',client_email:'parks@haifa.muni.il',office_email:'office@orivardi.com'},
+      {id:'s2',name:'גן ילדים "שקד"',type:'גן ילדים',city:'קריית ים',address:'רח׳ האלון 3',contact:'הגננת רותי',client_email:'shaked.gan@example.com',office_email:'office@orivardi.com'},
+      {id:'s3',name:'קניון "הכרמל"',type:'קניון',city:'חיפה',address:'דרך הים 120',contact:'מח׳ אחזקה',client_email:'maint@carmelmall.co.il',office_email:'office@orivardi.com'},
+      {id:'s4',name:'מלון "חוף הזהב" – ג׳ימבורי',type:'מלון/נופש',city:'נהריה',address:'הטיילת 1',contact:'מנהל תפעול',client_email:'ops@goldbeach.co.il',office_email:'office@orivardi.com'},
+      {id:'s5',name:'פארק שעשועים "גלים"',type:'פארק ציבורי',city:'עכו',address:'שד׳ בן עמי 8',contact:'מחלקת גנים',client_email:'gardens@akko.muni.il',office_email:'office@orivardi.com'},
+    ];
+    q=(q||'').trim(); if(!q)return all;
+    return all.filter(s=>(s.name+s.city+s.type+s.address).includes(q));
+  },
+  async getEquipmentCatalog(){return CATALOG.slice();},
+  // DB: select * from site_equipment where site_id=? and active=true
+  async getSiteInventory(siteId){
+    const ids=SITE_INV[siteId]||[];
+    return ids.map(id=>{const c=CATALOG.find(x=>x.id===id);return {id,name:c.name,cat:c.cat,source:'baseline'};});
+  },
+  // DB: upsert active=true for present items, set active=false for the rest
+  async updateSiteInventory(siteId,presentItems){
+    SITE_INV[siteId]=presentItems.filter(i=>!i.id.startsWith('cust_')).map(i=>i.id); // demo persistence (custom items would get real ids server-side)
+    console.log('UPDATE site_equipment →',siteId,presentItems);
+    return {ok:true};
+  },
+  async getChecklist(){return [
+    {id:'c1',text:'משטח בלימה תקין ובעובי מספק לגובה הנפילה'},
+    {id:'c2',text:'אזורי נפילה פנויים ממכשולים ובמרחקי בטיחות'},
+    {id:'c3',text:'ללא בליטות, חלקים חדים או פינות חשופות'},
+    {id:'c4',text:'ללא חלקים חסרים, שבורים או רופפים'},
+    {id:'c5',text:'עיגון ויציבות המתקן לקרקע'},
+    {id:'c6',text:'ללא שחיקה, חלודה או ריקבון מבני'},
+    {id:'c7',text:'ללא מלכודות ראש / צוואר / אצבעות'},
+    {id:'c8',text:'שלמות מאחזים, חבלים, שרשראות ומסבים'},
+    {id:'c9',text:'גדרות, שערים ומחסומים תקינים ונעולים'},
+    {id:'c10',text:'ניקיון כללי, ללא זכוכית או פסולת מסוכנת'},
+    {id:'c11',text:'שילוט בטיחות ולוחית יצרן קריאים'},
+  ];},
+  // DB: insert inspections + inspection_equipment + inspection_faults + inspection_photos (Storage)
+  async saveInspection(payload){console.log('SAVE inspection →',payload);return {ok:true,id:'insp_'+Date.now()};},
+};
+
+/* ---------- State ---------- */
+const S={step:1,worker:null,site:null,catalog:[],checklist:[],
+  inventory:[],baselineIds:[],equipment:[],_invLoaded:false,
+  checks:{},expanded:{},faults:[],photos:[],geo:null,verdict:null,reportNo:null};
+const STEPS=['התחברות','בחירת אתר','מלאי מתקנים','בדיקה ותיוג ליקויים','תיעוד והפקת דוח'];
+
+function resetInspectionData(){
+  Object.assign(S,{inventory:[],baselineIds:[],equipment:[],_invLoaded:false,
+    checks:{},expanded:{},faults:[],photos:[],geo:null,verdict:null,reportNo:null});
+}
+
+/* ---------- Helpers ---------- */
+const el=document.getElementById('screen'),bar=document.getElementById('btnbar');
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const today=()=>new Date().toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric'});
+// DB: in production this should come from a DB sequence (e.g. insert ... returning report_no), not generated client-side
+function genReportNumber(){
+  const d=new Date(),y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');
+  const rand=Math.floor(1000+Math.random()*9000);
+  return `AV-${y}${m}${day}-${rand}`;
+}
+const sevLabel={low:'קל',med:'בינוני',high:'חמור'};
+const nameOf=id=>{const i=S.inventory.find(x=>x.id===id);if(i)return i.name;const c=S.catalog.find(x=>x.id===id);return c?c.name:id;};
+
+function renderStepper(){
+  const sp=$('#stepper');sp.innerHTML='';
+  for(let i=1;i<=5;i++){const d=document.createElement('div');
+    d.className='seg'+(i<S.step?' done':i===S.step?' active':'');sp.appendChild(d);}
+  $('#stepLabel').textContent='שלב '+S.step+' מתוך 5 · '+STEPS[S.step-1];
+  $('#topUser').textContent=S.worker?('מחובר: '+S.worker.name):'לא מחובר';
+}
+function go(n){S.step=n;render();window.scrollTo(0,0);}
+
+/* ============================ ROUTER ============================ */
+async function render(){
+  renderStepper();
+  if(S.step===1)return renderLogin();
+  if(S.step===2)return renderSiteSearch();
+  if(S.step===3)return renderEquipment();
+  if(S.step===4)return renderInspection();
+  if(S.step===5)return renderFinal();
+}
+
+/* ---------- שלב 1: התחברות ---------- */
+async function renderLogin(){
+  const workers=await DB.getWorkers();
+  el.innerHTML=`<div class="card">
+    <h2 style="font-size:20px;margin-bottom:4px;">כניסת עובד אחזקה</h2>
+    <p class="hint">פרטי המתחבר ישמשו כחתימה הרשמית על דוח הבדיקה.</p>
+    <label class="label">בחירת עובד</label>
+    <div class="rows" id="wlist">${workers.map(w=>`
+      <div class="row ${S.worker&&S.worker.id===w.id?'sel':''}" data-w="${w.id}">
+        <div class="tick">${S.worker&&S.worker.id===w.id?'✓':''}</div>
+        <div style="flex:1"><div class="name">${esc(w.name)}</div>
+        <div class="meta">${esc(w.role)} · ${esc(w.license)}</div></div>
+      </div>`).join('')}</div></div>`;
+  $('#wlist').onclick=e=>{const r=e.target.closest('[data-w]');if(!r)return;
+    S.worker=workers.find(w=>w.id===r.dataset.w);render();};
+  bar.innerHTML=`<div class="inner"><button class="btn primary" ${S.worker?'':'disabled'} onclick="go(2)">המשך →</button></div>`;
+}
+
+/* ---------- שלב 2: חיפוש אתר ---------- */
+async function renderSiteSearch(){
+  const sites=await DB.searchSites(window.__q||'');
+  el.innerHTML=`<div class="card">
+    <h2 style="font-size:20px;margin-bottom:10px;">בחירת אתר לבדיקה</h2>
+    <div class="search"><span class="ic">🔍</span>
+      <input class="field" id="q" placeholder="חיפוש לפי שם, עיר או סוג אתר…" value="${esc(window.__q||'')}"></div>
+    <div class="rows" id="slist">${sites.length?sites.map(s=>`
+      <div class="row ${S.site&&S.site.id===s.id?'sel':''}" data-s="${s.id}">
+        <div class="tick">${S.site&&S.site.id===s.id?'✓':''}</div>
+        <div style="flex:1"><div class="name">${esc(s.name)}</div>
+        <div class="meta">${esc(s.type)} · ${esc(s.city)} · ${esc(s.address)}</div></div>
+      </div>`).join(''):'<div class="empty">לא נמצאו אתרים תואמים</div>'}</div></div>`;
+  const q=$('#q');
+  q.oninput=()=>{window.__q=q.value;const p=q.selectionStart;
+    renderSiteSearch().then(()=>{const n=$('#q');n.focus();n.setSelectionRange(p,p);});};
+  $('#slist').onclick=e=>{const r=e.target.closest('[data-s]');if(!r)return;
+    const sel=sites.find(s=>s.id===r.dataset.s);
+    if(!S.site||S.site.id!==sel.id)resetInspectionData(); // new site → fresh inspection
+    S.site=sel;render();};
+  bar.innerHTML=`<div class="inner">
+    <button class="btn ghost" onclick="go(1)">→ חזרה</button>
+    <button class="btn primary" ${S.site?'':'disabled'} onclick="go(3)">המשך →</button></div>`;
+}
+
+/* ---------- שלב 3: מלאי מתקנים ---------- */
+async function renderEquipment(){
+  S.catalog=await DB.getEquipmentCatalog();
+  if(!S._invLoaded){
+    S.inventory=await DB.getSiteInventory(S.site.id);
+    S.baselineIds=S.inventory.map(i=>i.id);
+    S.equipment=[...S.baselineIds];   // baseline pre-ticked as present
+    S._invLoaded=true;
+  }
+  const s=S.site;
+  const removed=S.baselineIds.filter(id=>!S.equipment.includes(id));
+  const notInInv=S.catalog.filter(c=>!S.inventory.some(i=>i.id===c.id));
+  el.innerHTML=`
+    <div class="card">
+      <h3 style="margin-bottom:8px;">פרטי האתר</h3>
+      <div class="kv"><span class="k">שם האתר</span><span class="v">${esc(s.name)}</span></div>
+      <div class="kv"><span class="k">סוג</span><span class="v">${esc(s.type)}</span></div>
+      <div class="kv"><span class="k">כתובת</span><span class="v">${esc(s.address)}, ${esc(s.city)}</span></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:4px;">מלאי מתקנים באתר</h3>
+      <p class="hint">המתקנים מהמלאי הקיים מסומנים אוטומטית. הסירו סימון ממתקן שפורק/הוסר – הוא יוּחרג מבדיקות עתידיות.</p>
+      ${removed.length?`<div class="notice">⚠️ ${removed.length} מתקנים ללא סימון – יוסרו ממלאי האתר בעת השמירה.</div>`:''}
+      <div class="rows" id="elist">${S.inventory.length?S.inventory.map(eq=>{
+        const on=S.equipment.includes(eq.id);
+        return `<div class="row ${on?'sel':'removed'}" data-e="${eq.id}">
+          <div class="tick">${on?'✓':''}</div>
+          <div style="flex:1"><div class="name">${esc(eq.name)}</div>
+          <div class="meta">${esc(eq.cat)}${eq.source==='new'?' · נוסף בבדיקה זו':on?'':' · יוסר מהמלאי'}</div></div>
+        </div>`;}).join(''):'<div class="empty">אין מלאי קיים – הוסיפו מתקנים למטה</div>'}</div>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:4px;">הוספת מתקן שהתגלה באתר</h3>
+      <p class="hint">בחרו מהקטלוג או הקלידו מתקן חדש.</p>
+      <select class="field" id="addCat"><option value="">בחירה מהקטלוג…</option>
+        ${notInInv.map(c=>`<option value="${c.id}">${esc(c.name)} (${esc(c.cat)})</option>`).join('')}</select>
+      <input class="field" id="addCustom" placeholder="או הקלדת שם מתקן חדש…">
+      <button class="btn teal" id="addEquipBtn">＋ הוספה למלאי</button>
+    </div>`;
+  $('#elist').onclick=e=>{const r=e.target.closest('[data-e]');if(!r)return;
+    const id=r.dataset.e;
+    S.equipment.includes(id)?S.equipment=S.equipment.filter(x=>x!==id):S.equipment.push(id);
+    renderEquipment();};
+  $('#addEquipBtn').onclick=()=>{
+    const custom=$('#addCustom').value.trim(), catId=$('#addCat').value;
+    if(custom){
+      const id='cust_'+Date.now();
+      S.inventory.push({id,name:custom,cat:'נוסף בשטח',source:'new'});S.equipment.push(id);
+    }else if(catId){
+      const c=S.catalog.find(x=>x.id===catId);
+      S.inventory.push({id:c.id,name:c.name,cat:c.cat,source:'new'});S.equipment.push(c.id);
+    }else{alert('בחרו מהקטלוג או הקלידו שם מתקן.');return;}
+    renderEquipment();};
+  bar.innerHTML=`<div class="inner">
+    <button class="btn ghost" onclick="go(2)">→ חזרה</button>
+    <button class="btn primary" ${S.equipment.length?'':'disabled'} onclick="go(4)">המשך →</button></div>`;
+}
+
+/* ---------- שלב 4: בדיקה ותיוג ליקויים ---------- */
+async function renderInspection(){
+  S.checklist=await DB.getChecklist();
+  const present=S.inventory.filter(eq=>S.equipment.includes(eq.id));
+  el.innerHTML=`
+    <div class="card">
+      <h3 style="margin-bottom:4px;">רשימת תיוג – תקן ישראלי 1498</h3>
+      <p class="hint">לחצו על סעיף להרחבה, סמנו תקין/ליקוי, ובמקרה של ליקוי פרטו את מהותו.</p>
+      <div class="rows" id="clist">${S.checklist.map(c=>{
+        const st=S.checks[c.id]||{}, open=S.expanded[c.id];
+        const cls=(st.status==='pass'?'pass':st.status==='fault'?'fault':'')+(open?' open':'');
+        const mark=st.status==='pass'?'✓':st.status==='fault'?'!':'';
+        return `<div class="cl ${cls}" data-cl="${c.id}">
+          <div class="cl-head" data-toggle="${c.id}">
+            <div class="tick">${mark}</div>
+            <div class="name">${esc(c.text)}</div>
+            <div class="chev">▾</div>
+          </div>
+          <div class="cl-body">
+            <div class="statusrow">
+              <button class="sbtn ${st.status==='pass'?'passon':''}" data-st="pass" data-c="${c.id}">✓ תקין</button>
+              <button class="sbtn ${st.status==='fault'?'failon':''}" data-st="fault" data-c="${c.id}">! ליקוי</button>
+            </div>
+            ${st.status==='fault'?`<label class="label">פירוט מדויק של הליקוי</label>
+              <textarea class="field" data-detail="${c.id}" placeholder="תיאור מדויק: מיקום, חומרה, פעולה נדרשת…">${esc(st.detail||'')}</textarea>`:''}
+          </div>
+        </div>`;}).join('')}</div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:4px;">תיוג מתקנים כפגומים</h3>
+      <p class="hint">ניתן לתייג מתקן אחד או כמה יחד.</p>
+      <label class="label">בחירת מתקנים (אחד או יותר)</label>
+      <div class="rows" id="faultEquip">${present.map(eq=>`
+        <div class="row" data-fe="${eq.id}"><div class="tick"></div>
+        <div class="name" style="font-size:15px">${esc(eq.name)}</div></div>`).join('')}</div>
+      <label class="label" style="margin-top:12px">סוג הליקוי</label>
+      <select class="field" id="fIssue"><option value="">בחרו סעיף ליקוי…</option>
+        ${S.checklist.map(c=>`<option>${esc(c.text)}</option>`).join('')}<option>אחר (פירוט חופשי)</option></select>
+      <label class="label">חומרה</label>
+      <select class="field" id="fSev"><option value="low">קל</option><option value="med">בינוני</option><option value="high">חמור</option></select>
+      <label class="label">הערות / תיאור הליקוי</label>
+      <textarea class="field" id="fNote" placeholder="לדוגמה: בורג רופף במאחז, חלודה בבסיס…"></textarea>
+      <button class="btn teal" id="addFault">＋ תיוג כפגום</button>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:8px;">ליקויים שתויגו (${S.faults.length})</h3>
+      <div id="faultList">${renderFaultList()}</div>
+    </div>`;
+
+  // accordion expand/collapse
+  $('#clist').addEventListener('click',e=>{
+    const tog=e.target.closest('[data-toggle]');
+    if(tog && !e.target.closest('[data-st]')){
+      const id=tog.dataset.toggle;S.expanded[id]=!S.expanded[id];renderInspection();return;}
+    const sb=e.target.closest('[data-st]');
+    if(sb){const id=sb.dataset.c;const cur=S.checks[id]||{detail:''};
+      cur.status=sb.dataset.st;S.checks[id]=cur;renderInspection();}
+  });
+  // detail text: mutate state without re-render (keep focus)
+  $('#clist').addEventListener('input',e=>{
+    const t=e.target.closest('[data-detail]');if(!t)return;
+    const id=t.dataset.detail;(S.checks[id]=S.checks[id]||{status:'fault'}).detail=t.value;
+  });
+
+  const picked=new Set();
+  $('#faultEquip').onclick=e=>{const r=e.target.closest('[data-fe]');if(!r)return;
+    const id=r.dataset.fe;
+    if(picked.has(id)){picked.delete(id);r.classList.remove('sel');r.querySelector('.tick').textContent='';}
+    else{picked.add(id);r.classList.add('sel');r.querySelector('.tick').textContent='✓';}};
+  $('#addFault').onclick=()=>{
+    const issue=$('#fIssue').value,sev=$('#fSev').value,note=$('#fNote').value.trim();
+    if(!picked.size){alert('בחרו לפחות מתקן אחד לתיוג.');return;}
+    if(!issue){alert('בחרו סוג ליקוי.');return;}
+    S.faults.push({id:'f'+Date.now(),equipIds:[...picked],issue,severity:sev,note});renderInspection();};
+  $('#faultList').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
+    S.faults=S.faults.filter(f=>f.id!==b.dataset.del);renderInspection();};
+
+  bar.innerHTML=`<div class="inner">
+    <button class="btn ghost" onclick="go(3)">→ חזרה</button>
+    <button class="btn primary" onclick="go(5)">לתיעוד →</button></div>`;
+}
+function renderFaultList(){
+  if(!S.faults.length)return '<div class="empty">לא תויגו ליקויים</div>';
+  return S.faults.map(f=>{
+    const chips=f.equipIds.map(id=>`<span class="chip">${esc(nameOf(id))}</span>`).join('');
+    const sc={low:'low',med:'med',high:'high'}[f.severity];
+    return `<div class="card" style="margin:0 0 10px;padding:12px;border-color:var(--fail)">
+      <div style="display:flex;justify-content:space-between;align-items:start;gap:8px"><div style="flex:1">
+        <div style="margin-bottom:6px">${chips}</div>
+        <div style="font-weight:700">${esc(f.issue)}<span class="badge ${sc}" style="margin-inline-start:6px">${sevLabel[f.severity]}</span></div>
+        ${f.note?`<div class="meta" style="margin-top:4px">${esc(f.note)}</div>`:''}
+      </div><button class="btn ghost sm" data-del="${f.id}">מחק</button></div></div>`;}).join('');
+}
+
+/* ---------- שלב 5: תיעוד והפקת דוח ---------- */
+async function renderFinal(){
+  if(S.verdict===null)
+    S.verdict=(S.faults.length||Object.values(S.checks).some(c=>c.status==='fault'))?'fail':'pass';
+  if(!S.reportNo)S.reportNo=genReportNumber();
+  el.innerHTML=`
+    <div class="card">
+      <h3 style="margin-bottom:8px;">סיכום הבדיקה</h3>
+      <div class="kv"><span class="k">מספר דוח</span><span class="v">${esc(S.reportNo)}</span></div>
+      <div class="kv"><span class="k">אתר</span><span class="v">${esc(S.site.name)}</span></div>
+      <div class="kv"><span class="k">בודק</span><span class="v">${esc(S.worker.name)}</span></div>
+      <div class="kv"><span class="k">מתקנים נוכחיים</span><span class="v">${S.equipment.length}</span></div>
+      <div class="kv"><span class="k">ליקויים</span><span class="v">${S.faults.length}</span></div>
+      <div class="kv"><span class="k">תמונות</span><span class="v">${S.photos.length}</span></div>
+      <div class="kv"><span class="k">תאריך</span><span class="v">${today()}</span></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:8px;">תיעוד מצולם</h3>
+      <p class="hint">צילום ישיר מהמצלמה. התמונות יוטמעו בדוח ה-PDF.</p>
+      <input type="file" id="camIn" accept="image/*" capture="environment" multiple style="display:none">
+      <button class="btn teal" id="camBtn" style="margin-bottom:10px">📷 צילום / הוספת תמונות</button>
+      <div class="ph-grid" id="phGrid">${renderPhotos()}</div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:8px;">מיקום GPS</h3>
+      <button class="btn ghost" id="gpsBtn" style="margin-bottom:10px">📍 קליטת מיקום נוכחי</button>
+      <div id="gpsOut">${renderGps()}</div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:8px;">החלטת בודק</h3>
+      <div class="verdict" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <button class="sbtn ${S.verdict==='pass'?'passon':''}" onclick="S.verdict='pass';renderFinal()">✓ עומד בדרישות</button>
+        <button class="sbtn ${S.verdict==='fail'?'failon':''}" onclick="S.verdict='fail';renderFinal()">✕ אינו עומד</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:8px;">הפקה ושליחה</h3>
+      <button class="btn teal" id="genPdf" style="margin-bottom:10px">📄 הפקת דוח PDF</button>
+      <button class="btn primary" id="sharePdf" style="margin-bottom:10px">📧 שליחה (לקוח / משרד)</button>
+      <button class="btn ghost" id="printPdf">🖨️ הדפסה / שמירה</button>
+      <p class="hint" id="pdfStatus" style="margin-top:10px"></p>
+    </div>`;
+
+  // photos
+  $('#camBtn').onclick=()=>$('#camIn').click();
+  $('#camIn').onchange=e=>{
+    const files=[...e.target.files];let pending=files.length;
+    if(!pending)return;
+    files.forEach(f=>resizeImage(f,1280,data=>{
+      if(data)S.photos.push({id:'p'+Date.now()+Math.random().toString(36).slice(2,6),dataUrl:data,caption:''});
+      if(--pending===0){$('#phGrid').innerHTML=renderPhotos();bindPhotoEvents();}
+    }));
+    e.target.value='';
+  };
+  bindPhotoEvents();
+
+  // gps
+  $('#gpsBtn').onclick=()=>{
+    const out=$('#gpsOut');out.innerHTML='<div class="hint">מאתר מיקום… ⏳</div>';
+    if(!navigator.geolocation){out.innerHTML='<div class="notice">הדפדפן אינו תומך באיתור מיקום.</div>';return;}
+    navigator.geolocation.getCurrentPosition(
+      pos=>{S.geo={lat:pos.coords.latitude,lng:pos.coords.longitude,accuracy:pos.coords.accuracy,ts:Date.now()};
+        $('#gpsOut').innerHTML=renderGps();},
+      err=>{const m={1:'הגישה למיקום נדחתה. אשרו הרשאת מיקום בדפדפן.',2:'המיקום אינו זמין כעת.',3:'תם הזמן לאיתור המיקום.'};
+        $('#gpsOut').innerHTML='<div class="notice">'+(m[err.code]||'שגיאת מיקום')+'</div>';},
+      {enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  };
+
+  $('#genPdf').onclick=()=>buildPdf('download');
+  $('#sharePdf').onclick=()=>buildPdf('share');
+  $('#printPdf').onclick=()=>window.print();
+
+  bar.innerHTML=`<div class="inner">
+    <button class="btn ghost" onclick="go(4)">→ חזרה</button>
+    <button class="btn primary" onclick="finish()">סיום ושמירה ✓</button></div>`;
+}
+function renderPhotos(){
+  if(!S.photos.length)return '<div class="empty" style="grid-column:1/-1">לא צורפו תמונות</div>';
+  return S.photos.map(p=>`<div class="ph-item ph-wrap">
+    <button class="ph-del" data-rmph="${p.id}">×</button>
+    <img src="${p.dataUrl}">
+    <input class="cap" data-cap="${p.id}" placeholder="כיתוב לתמונה…" value="${esc(p.caption)}">
+  </div>`).join('');
+}
+function bindPhotoEvents(){
+  const g=$('#phGrid');if(!g)return;
+  g.onclick=e=>{const b=e.target.closest('[data-rmph]');if(!b)return;
+    S.photos=S.photos.filter(p=>p.id!==b.dataset.rmph);g.innerHTML=renderPhotos();bindPhotoEvents();};
+  g.oninput=e=>{const c=e.target.closest('[data-cap]');if(!c)return;
+    const p=S.photos.find(x=>x.id===c.dataset.cap);if(p)p.caption=c.value;}; // no re-render → keep focus
+}
+function renderGps(){
+  if(!S.geo)return '<div class="hint">טרם נקלט מיקום.</div>';
+  const g=S.geo;
+  return `<div class="gps-box">📍 ${g.lat.toFixed(6)}, ${g.lng.toFixed(6)}
+    <div class="hint" style="margin:4px 0 0;color:var(--teal-dark)">דיוק ±${Math.round(g.accuracy)} מ׳ ·
+    <a href="https://maps.google.com/?q=${g.lat},${g.lng}" target="_blank" style="color:var(--teal-dark)">פתיחה במפות</a></div></div>`;
+}
+
+async function finish(){
+  const present=S.inventory.filter(it=>S.equipment.includes(it.id));
+  await DB.updateSiteInventory(S.site.id,present);  // new baseline = present items (removes unticked, keeps added)
+  const removed=S.baselineIds.filter(id=>!S.equipment.includes(id));
+  const payload={site_id:S.site.id,inspector_id:S.worker.id,date:new Date().toISOString(),
+    report_no:S.reportNo,result:S.verdict,equipment:present.map(i=>({id:i.id,name:i.name})),removed_equipment:removed,
+    checklist:S.checks,faults:S.faults,
+    photos:S.photos.map(p=>({caption:p.caption,size:p.dataUrl.length})), // DB: upload dataUrl → Storage, save path
+    gps:S.geo};
+  await DB.saveInspection(payload);
+  alert('הבדיקה נשמרה בהצלחה ✓'+(removed.length?`\n${removed.length} מתקנים הוסרו ממלאי האתר.`:''));
+}
+
+/* ---------- image resize (keeps PDF light) ---------- */
+function resizeImage(file,maxDim,cb){
+  const img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{let{width:w,height:h}=img;const sc=Math.min(1,maxDim/Math.max(w,h));
+    const cw=Math.round(w*sc),ch=Math.round(h*sc);
+    const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;
+    cv.getContext('2d').drawImage(img,0,0,cw,ch);URL.revokeObjectURL(url);
+    try{cb(cv.toDataURL('image/jpeg',0.82));}catch(e){cb(null);}};
+  img.onerror=()=>{URL.revokeObjectURL(url);cb(null);};img.src=url;
+}
+
+/* ============================ PDF ============================ */
+function buildReportHtml(){
+  const s=S.site,w=S.worker;
+  const equipList=S.inventory.filter(e=>S.equipment.includes(e.id))
+    .map((e,i)=>`<div class="srow"><b>${i+1}</b><span class="nm">${esc(e.name)}</span><span class="cat">${esc(e.cat)}</span></div>`).join('');
+  // every standard checklist item, with ✓ (pass) / ✕ (fault) / – (not marked)
+  const ckRows=S.checklist.map(c=>{
+    const st=(S.checks[c.id]||{}).status;
+    const cls=st==='pass'?'ok':st==='fault'?'bad':'neutral';
+    const icon=st==='pass'?'✓':st==='fault'?'✕':'–';
+    const detail=st==='fault'?`<div class="ckdetail">${esc((S.checks[c.id]||{}).detail||'לא פורט')}</div>`:'';
+    return `<div class="ckrow ${cls}"><span class="ckicon">${icon}</span><span class="cktext">${esc(c.text)}</span></div>${detail}`;
+  }).join('');
+  const faultRows=S.faults.length?S.faults.map((f,i)=>{
+    const names=f.equipIds.map(id=>nameOf(id)).join(', ');
+    const cls={low:'sev-low',med:'sev-med',high:'sev-high'}[f.severity];
+    return `<tr><td style="width:40px">${i+1}</td><td>${esc(names)}</td><td>${esc(f.issue)}</td>
+      <td class="sev-tag ${cls}">${sevLabel[f.severity]}</td><td>${esc(f.note||'—')}</td></tr>`;}).join('')
+    :`<tr><td colspan="5" style="text-align:center;color:#1F7A45;font-weight:700">לא נמצאו ליקויים במתקנים</td></tr>`;
+  const photos=S.photos.length?`<div class="sec-t">תיעוד מצולם (${S.photos.length})</div>
+    <div class="rphotos">${S.photos.map((p,i)=>`<div class="p"><img src="${p.dataUrl}">
+      <div class="c">תמונה ${i+1}${p.caption?' · '+esc(p.caption):''}</div></div>`).join('')}</div>`:'';
+  const gpsRow=S.geo?`<div class="frow"><span class="flabel">מיקום GPS</span><span class="fval">${S.geo.lat.toFixed(6)}, ${S.geo.lng.toFixed(6)} (±${Math.round(S.geo.accuracy)} מ׳)</span></div>`:'';
+  const pass=S.verdict==='pass';
+  return `<div class="pad">
+    <div class="rhead"><div class="logo">לוגו<br>החברה</div><div style="flex:1">
+      <h1>דוח בדיקת בטיחות – מתקני משחק</h1>
+      <div class="sub">אורי ורדי – מתקני משחק | בדיקה תקופתית באתר</div>
+      <div class="std">תקן ישראלי 1498 · ISO 9001</div>
+      <div class="repno">מספר דוח: ${esc(S.reportNo)}</div></div></div>
+
+    <div class="sec-t">פרטי האתר והבדיקה</div>
+    <div class="fields">
+      <div class="frow"><span class="flabel">שם האתר</span><span class="fval">${esc(s.name)}</span></div>
+      <div class="frow"><span class="flabel">סוג אתר</span><span class="fval">${esc(s.type)}</span></div>
+      <div class="frow"><span class="flabel">כתובת</span><span class="fval">${esc(s.address)}, ${esc(s.city)}</span></div>
+      <div class="frow"><span class="flabel">איש קשר</span><span class="fval">${esc(s.contact)}</span></div>
+      ${gpsRow}
+      <div class="frow"><span class="flabel">תאריך הבדיקה</span><span class="fval">${today()}</span></div>
+      <div class="frow"><span class="flabel">שם הבודק</span><span class="fval">${esc(w.name)} (${esc(w.license)})</span></div>
+    </div>
+
+    <div class="sec-t">מתקנים שנבדקו (${S.equipment.length})</div>
+    <div class="seclist">${equipList}</div>
+
+    <div class="sec-t">בדיקת התאמה לתקן 1498</div>
+    <div class="cklist">${ckRows}</div>
+
+    <div class="sec-t">ליקויים במתקנים (${S.faults.length})</div>
+    <table><tr><th>#</th><th>מתקן</th><th>סוג הליקוי</th><th>חומרה</th><th>הערות</th></tr>${faultRows}</table>
+
+    ${photos}
+
+    <div class="stamp ${pass?'pass':'fail'}">${pass?'✓ האתר עומד בדרישות התקן':'✕ האתר אינו עומד בדרישות – נדרש טיפול'}</div>
+
+
+    <div class="sign">
+      <div class="sigbox"><div class="sigline">חתימת הבודק: ${esc(w.name)}</div></div>
+      <div class="sigbox"><div class="sigline">תאריך: ${today()}</div></div></div>
+
+    <div class="foot">דוח זה הופק במערכת בדיקות הבטיחות של אורי ורדי – מתקני משחק · מסמך זה תקף בכפוף לתנאי ההתקשרות</div>
+  </div>`;
+}
+
+async function buildPdf(mode){
+  const status=$('#pdfStatus');status.textContent='מכין דוח… ⏳';
+  const rep=document.getElementById('report');rep.innerHTML=buildReportHtml();
+  try{
+    await document.fonts.ready;
+    // ensure embedded photos finished decoding before capture
+    await Promise.all([...rep.querySelectorAll('img')].map(im=>im.complete?Promise.resolve()
+      :new Promise(r=>{im.onload=im.onerror=r;})));
+    const canvas=await html2canvas(rep,{scale:2,backgroundColor:'#ffffff',useCORS:true,imageTimeout:0});
+    const img=canvas.toDataURL('image/jpeg',0.9);
+    const {jsPDF}=window.jspdf;const pdf=new jsPDF('p','mm','a4');
+    const pw=210,ph=297,ih=canvas.height*pw/canvas.width;
+    let left=ih,pos=0;
+    pdf.addImage(img,'JPEG',0,pos,pw,ih);left-=ph;
+    while(left>0){pos-=ph;pdf.addPage();pdf.addImage(img,'JPEG',0,pos,pw,ih);left-=ph;}
+    const fname='דוח-בדיקה-'+S.site.name.replace(/[^\u0590-\u05FF\w]+/g,'_')+'-'+today().replace(/\//g,'.')+'.pdf';
+    if(mode==='share'){
+      const blob=pdf.output('blob'),file=new File([blob],fname,{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        await navigator.share({files:[file],title:'דוח בדיקת בטיחות',text:'מצורף דוח בדיקת בטיחות לאתר '+S.site.name});
+        status.textContent='נפתח חלון שיתוף – בחרו Gmail / וואטסאפ לשליחה ✓';
+      }else{pdf.save(fname);status.textContent='שיתוף ישיר אינו נתמך – הדוח הורד; צרפו אותו ידנית למייל.';}
+    }else{pdf.save(fname);status.textContent='הדוח הופק והורד בהצלחה ✓';}
+  }catch(err){console.error(err);status.textContent='שגיאה בהפקת הדוח: '+err.message;}
+}
+
+render();
+</script>
+</body>
+</html>
